@@ -65,6 +65,7 @@ declare global {
     'input_number.global_temperature_baseline_day': { state: string };
     'input_number.global_temperature_comfort': { state: string };
     'input_number.parlour_automation_lux_threshold_dark': { state: string };
+    'input_number.parlour_automation_bonsai_dry_threshold': { state: string };
     'input_number.hallway_downstairs_automation_lux_threshold_dark': { state: string };
     'input_number.hallway_upstairs_automation_lux_threshold_dark': { state: string };
     'input_number.kitchen_automation_lux_threshold_dark': { state: string };
@@ -118,6 +119,7 @@ declare global {
     'input_boolean.foreign_office_automation_lights_enabled': { state: 'on' | 'off' | 'unavailable' | 'unknown' };
     'input_boolean.back_garden_automation_lights_enabled': { state: 'on' | 'off' | 'unavailable' | 'unknown' };
     'input_boolean.parlour_automation_heating_enabled': { state: 'on' | 'off' | 'unavailable' | 'unknown' };
+    'input_boolean.parlour_automation_bonsai_alert_enabled': { state: 'on' | 'off' | 'unavailable' | 'unknown' };
     'input_boolean.hallway_downstairs_automation_heating_enabled': { state: 'on' | 'off' | 'unavailable' | 'unknown' };
     'input_boolean.kitchen_automation_heating_enabled': { state: 'on' | 'off' | 'unavailable' | 'unknown' };
     'input_boolean.bedroom_automation_heating_enabled': { state: 'on' | 'off' | 'unavailable' | 'unknown' };
@@ -635,6 +637,7 @@ declare global {
     'sensor.kitchen_sensor_motion_battery': { state: string };
     'sensor.kitchen_sensor_motion_illuminance': { state: string };
     'sensor.parlour_sensor_climate_battery': { state: string };
+    'sensor.parlour_sensor_bonsai_soil_moisture': { state: string };
     'sensor.parlour_sensor_climate_temperature': { state: string };
     'sensor.parlour_sensor_climate_humidity': { state: string };
     'sensor.parlour_sensor_climate_pressure': { state: string };
