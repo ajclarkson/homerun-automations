@@ -22,7 +22,7 @@ export const BONSAI_REASONS = {
 type BonsaiDecision = DeclaredDecision<typeof BONSAI_REASONS>;
 
 export interface BonsaiConfig {
-  /** notify service name (domain `notify`), e.g. 'adams_iphone'. */
+  /** notify service name (domain `notify`), e.g. 'mobile_app_adams_iphone'. */
   notifyTarget: string;
 }
 
@@ -134,4 +134,4 @@ export function makeBonsaiAutomation(config: BonsaiConfig) {
 }
 
 // Target is config, not logic: change the phone here without touching the rules above.
-export default makeBonsaiAutomation({ notifyTarget: 'adams_iphone' });
+export default makeBonsaiAutomation({ notifyTarget: 'mobile_app_adams_iphone' });

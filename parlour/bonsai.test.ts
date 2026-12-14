@@ -27,7 +27,7 @@ describe('bonsai dry alert', () => {
     const r = testDeclared(automation, run({ moisture: '27.3' }));
     expect(r).toMatchObject({ reason: 'dry_notified', outcome: 'acted', facts: { moisture: 27.3, threshold: 35 } });
     expect(r.actions).toEqual([{
-      type: 'ha.call_service', domain: 'notify', service: 'adams_iphone',
+      type: 'ha.call_service', domain: 'notify', service: 'mobile_app_adams_iphone',
       data: { title: 'Bonsai', message: 'Bonsai needs water: soil at 27.3 % (dry below 35 %)' },
     }]);
   });
@@ -54,7 +54,7 @@ describe('bonsai dry alert', () => {
     const r = testDeclared(automation, run(over));
     expect(r).toMatchObject({ reason: 'sensor_stale_notified', outcome: 'acted' });
     expect(r.actions).toEqual([{
-      type: 'ha.call_service', domain: 'notify', service: 'adams_iphone',
+      type: 'ha.call_service', domain: 'notify', service: 'mobile_app_adams_iphone',
       data: { title: 'Bonsai', message: 'Bonsai soil sensor has stopped reporting' },
     }]);
   });
