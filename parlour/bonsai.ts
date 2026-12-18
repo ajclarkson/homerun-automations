@@ -7,6 +7,9 @@ export const BONSAI_CRONS = ['0 8 * * *', '0 18 * * *'] as const;
 
 const MIN_THRESHOLD = 5;
 const MAX_THRESHOLD = 80;
+// A full soak peaked at 64 %, so the wet threshold may not sit below 40 or above the sensor's 100.
+const MIN_WET_THRESHOLD = 40;
+const MAX_WET_THRESHOLD = 100;
 // The probe reports on change, and soil drifts slowly, so a quiet spell is normal for a while.
 // Six hours spans an overnight lull yet still catches a dead probe before the next-but-one check.
 const MAX_SENSOR_AGE_MS = 6 * 60 * 60 * 1000;
@@ -14,6 +17,7 @@ const TITLE = 'Bonsai';
 
 export const BONSAI_REASONS = {
   dry_notified: { outcome: 'acted', facts: ['moisture', 'threshold'] },
+  wet_notified: { outcome: 'acted', facts: ['moisture', 'threshold'] },
   sensor_stale_notified: { outcome: 'acted', facts: ['moisture', 'age_minutes'] },
   automation_disabled: { outcome: 'declined' },
   moist_enough: { outcome: 'ignored' },
@@ -33,6 +37,8 @@ interface BonsaiContext {
   moisture: number | null;
   /** Finite and within 0-100. */
   moistureUsable: boolean;
+  /** Clamped to 40-100 and above `threshold`; null only when the alert is off. */
+  wetThreshold: number | null;
   ageMinutes: number | null;
   /** Not usable, or last updated more than MAX_SENSOR_AGE_MS ago. */
   sensorStale: boolean;
@@ -41,6 +47,7 @@ interface BonsaiContext {
 const MOISTURE = 'sensor.parlour_sensor_bonsai_soil_moisture';
 const ENABLED = 'input_boolean.parlour_automation_bonsai_alert_enabled';
 const THRESHOLD = 'input_number.parlour_automation_bonsai_dry_threshold';
+const WET_THRESHOLD = 'input_number.parlour_automation_bonsai_wet_threshold';
 
 function parseNumber(raw: string | undefined): number {
   if (raw === undefined || raw.trim() === '') return NaN;
@@ -85,10 +92,16 @@ export function makeBonsaiAutomation(config: BonsaiConfig) {
       if (enabled !== 'on' && enabled !== 'off') return abort('alert_toggle_unavailable');
 
       let threshold: number | null = null;
+      let wetThreshold: number | null = null;
       if (enabled === 'on') {
         const rawThreshold = parseNumber(state(THRESHOLD)?.state);
         if (!Number.isFinite(rawThreshold)) return abort('threshold_unavailable');
         threshold = clamp(rawThreshold, MIN_THRESHOLD, MAX_THRESHOLD);
+        const rawWet = parseNumber(state(WET_THRESHOLD)?.state);
+        if (!Number.isFinite(rawWet)) return abort('wet_threshold_unavailable');
+        wetThreshold = clamp(rawWet, MIN_WET_THRESHOLD, MAX_WET_THRESHOLD);
+        // Equal or crossed thresholds would make every reading alert; stop rather than guess.
+        if (wetThreshold <= threshold) return abort('thresholds_inverted');
       }
 
       const sensor = state(MOISTURE);
@@ -98,6 +111,7 @@ export function makeBonsaiAutomation(config: BonsaiConfig) {
       return {
         alertEnabled: enabled === 'on',
         threshold,
+        wetThreshold,
         moisture: moistureUsable ? raw : null,
         moistureUsable,
         ageMinutes: age === null ? null : Math.round(age / 60_000),
@@ -106,7 +120,7 @@ export function makeBonsaiAutomation(config: BonsaiConfig) {
     },
 
     reduce: (ctx): BonsaiDecision => {
-      const { alertEnabled, threshold, moisture, ageMinutes, sensorStale } = ctx;
+      const { alertEnabled, threshold, wetThreshold, moisture, ageMinutes, sensorStale } = ctx;
       if (!alertEnabled) return { decision: 'no_action', reason: 'automation_disabled', actions: [] };
 
       if (sensorStale) {
@@ -118,7 +132,7 @@ export function makeBonsaiAutomation(config: BonsaiConfig) {
         };
       }
       // Not stale implies usable and enabled implies a threshold; fail loudly if that ever breaks.
-      if (moisture === null || threshold === null) throw new Error('bonsai: fresh sensor without a value or threshold');
+      if (moisture === null || threshold === null || wetThreshold === null) throw new Error('bonsai: fresh sensor without a value or threshold');
 
       if (moisture < threshold) {
         return {
@@ -126,6 +140,14 @@ export function makeBonsaiAutomation(config: BonsaiConfig) {
           reason: 'dry_notified',
           facts: { moisture, threshold },
           actions: [notifyAction(notifyTarget, `Bonsai needs water: soil at ${moisture} % (dry below ${threshold} %)`)],
+        };
+      }
+      if (moisture > wetThreshold) {
+        return {
+          decision: 'notify',
+          reason: 'wet_notified',
+          facts: { moisture, threshold: wetThreshold },
+          actions: [notifyAction(notifyTarget, `Bonsai soil wetter than a full soak (${moisture} %): check for a stuck valve or standing water`)],
         };
       }
       return { decision: 'no_action', reason: 'moist_enough', actions: [] };

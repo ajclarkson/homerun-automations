@@ -66,6 +66,10 @@ declare global {
     'input_number.global_temperature_comfort': { state: string };
     'input_number.parlour_automation_lux_threshold_dark': { state: string };
     'input_number.parlour_automation_bonsai_dry_threshold': { state: string };
+    'switch.parlour_valve_bonsai': { state: 'on' | 'off' | 'unavailable' | 'unknown' };
+    'number.parlour_valve_bonsai_watering_times': { state: string };
+    'input_number.parlour_automation_bonsai_wet_threshold': { state: string };
+    'input_number.parlour_automation_bonsai_moisture_at_start': { state: string };
     'input_number.hallway_downstairs_automation_lux_threshold_dark': { state: string };
     'input_number.hallway_upstairs_automation_lux_threshold_dark': { state: string };
     'input_number.kitchen_automation_lux_threshold_dark': { state: string };
