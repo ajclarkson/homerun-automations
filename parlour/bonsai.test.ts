@@ -12,12 +12,13 @@ afterEach(() => vi.useRealTimers());
 
 const event = { type: 'schedule' as const, cron: '0 8 * * *', correlation_id: 'c' };
 
-function run(over: { enabled?: string; threshold?: string | null; moisture?: string; updated?: string } = {}) {
-  const { enabled = 'on', threshold = '35', moisture = '50', updated = ago(60_000) } = over;
+function run(over: { enabled?: string; threshold?: string | null; wet?: string | null; moisture?: string; updated?: string } = {}) {
+  const { enabled = 'on', threshold = '35', wet = '70', moisture = '50', updated = ago(60_000) } = over;
   const state: Record<string, { state: string; last_updated?: string }> = {
     'input_boolean.parlour_automation_bonsai_alert_enabled': { state: enabled },
     'sensor.parlour_sensor_bonsai_soil_moisture': { state: moisture, last_updated: updated },
   };
+  if (wet !== null) state['input_number.parlour_automation_bonsai_wet_threshold'] = { state: wet };
   if (threshold !== null) state['input_number.parlour_automation_bonsai_dry_threshold'] = { state: threshold };
   return { event, state } as Parameters<typeof testDeclared>[1];
 }
@@ -87,9 +88,43 @@ describe('bonsai dry alert', () => {
   });
 
   it('clamps the threshold to 5-80', () => {
-    expect(testDeclared(automation, run({ threshold: '95', moisture: '79' })).facts).toEqual({ moisture: 79, threshold: 80 });
+    expect(testDeclared(automation, run({ threshold: '95', wet: '100', moisture: '79' })).facts).toEqual({ moisture: 79, threshold: 80 });
     expect(testDeclared(automation, run({ threshold: '2', moisture: '4' })).facts).toEqual({ moisture: 4, threshold: 5 });
     expect(testDeclared(automation, run({ threshold: '2', moisture: '5' })).reason).toBe('moist_enough');
+  });
+
+  it('notifies when the soil is wetter than the wet threshold', () => {
+    const r = testDeclared(automation, run({ moisture: '71.5' }));
+    expect(r).toMatchObject({ reason: 'wet_notified', outcome: 'acted', facts: { moisture: 71.5, threshold: 70 } });
+    expect(r.actions).toEqual([{
+      type: 'ha.call_service', domain: 'notify', service: 'mobile_app_adams_iphone',
+      data: { title: 'Bonsai', message: 'Bonsai soil wetter than a full soak (71.5 %): check for a stuck valve or standing water' },
+    }]);
+  });
+
+  it('does not alert exactly at the wet threshold', () => {
+    expect(testDeclared(automation, run({ moisture: '70' })).reason).toBe('moist_enough');
+  });
+
+  it('clamps the wet threshold to 40-100', () => {
+    expect(testDeclared(automation, run({ wet: '10', moisture: '41' })).facts).toEqual({ moisture: 41, threshold: 40 });
+    expect(testDeclared(automation, run({ wet: '10', moisture: '40' })).reason).toBe('moist_enough');
+    expect(testDeclared(automation, run({ wet: '150', moisture: '100' })).reason).toBe('moist_enough');
+  });
+
+  it.each([
+    ['equal to', { wet: '40', threshold: '40' }],
+    ['below', { wet: '60', threshold: '80' }],
+  ])('aborts when the wet threshold is %s the dry one', (_n, over) => {
+    expect(testAbort(automation, run(over))).toMatchObject({ reason: 'thresholds_inverted' });
+  });
+
+  it.each([[null], ['unavailable']])('aborts when the wet threshold is %s', (wet) => {
+    expect(testAbort(automation, run({ wet }))).toMatchObject({ reason: 'wet_threshold_unavailable' });
+  });
+
+  it('does not need the wet threshold when disabled', () => {
+    expect(testDeclared(automation, run({ enabled: 'off', wet: null })).reason).toBe('automation_disabled');
   });
 
   it('runs at 08:00 and 18:00 and at start-up', () => {
